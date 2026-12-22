@@ -30,7 +30,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
         onClose();
       }
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Login failed. Start local backend or check credentials.');
+      setError(err?.response?.data?.detail || err?.message || 'Login failed. Check credentials.');
     } finally {
       setLoading(false);
     }

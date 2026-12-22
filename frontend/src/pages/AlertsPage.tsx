@@ -15,6 +15,17 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({ currency = 'USD', langua
   const [alerts, setAlerts] = useState<FinOpsAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [showJapaneseMorning, setShowJapaneseMorning] = useState(language === 'ja');
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const isEmployeeRole = () => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const raw = window.localStorage.getItem('costguard_user');
+      return raw ? JSON.parse(raw)?.role === 'Employee' : false;
+    } catch {
+      return false;
+    }
+  };
 
   const fetchAlerts = async () => {
     setLoading(true);
@@ -31,19 +42,37 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({ currency = 'USD', langua
   }, []);
 
   const handleResolve = async (alertId: string) => {
+    setActionError(null);
+    if (isEmployeeRole()) {
+      setActionError('Owner role required to resolve alerts (Employee role is view-only).');
+      return;
+    }
     try {
       await api.resolveAlert(alertId);
       setAlerts((prev) => prev.map((a) => (a.alert_id === alertId ? { ...a, status: 'Resolved' } : a)));
-    } catch {
+    } catch (err: any) {
+      if (err?.response?.status === 403) {
+        setActionError(err?.response?.data?.detail || 'Owner role required (403 Forbidden).');
+        return;
+      }
       setAlerts((prev) => prev.map((a) => (a.alert_id === alertId ? { ...a, status: 'Resolved' } : a)));
     }
   };
 
   const handleSnooze = async (alertId: string) => {
+    setActionError(null);
+    if (isEmployeeRole()) {
+      setActionError('Owner role required to snooze alerts (Employee role is view-only).');
+      return;
+    }
     try {
       await api.snoozeAlert(alertId, 24);
       setAlerts((prev) => prev.map((a) => (a.alert_id === alertId ? { ...a, status: 'Snoozed' } : a)));
-    } catch {
+    } catch (err: any) {
+      if (err?.response?.status === 403) {
+        setActionError(err?.response?.data?.detail || 'Owner role required (403 Forbidden).');
+        return;
+      }
       setAlerts((prev) => prev.map((a) => (a.alert_id === alertId ? { ...a, status: 'Snoozed' } : a)));
     }
   };
@@ -70,6 +99,12 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({ currency = 'USD', langua
           {showJapaneseMorning ? 'Showing 9:00 AM JST (日本語通知)' : 'Preview 9:00 AM JST Alert (日本語)'}
         </button>
       </div>
+
+      {actionError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold px-4 py-2.5 rounded-xl">
+          {actionError}
+        </div>
+      )}
 
       {loading ? (
         <div className="p-6 text-xs text-slate-500">Loading active FinOps alerts...</div>

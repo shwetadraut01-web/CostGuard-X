@@ -466,6 +466,17 @@ export const api = {
   getFactoryAnalysis: () => fetchWithFallback('/factory/analyze'),
   resetToSample: () => fetchWithFallback('/reset-sample', {}),
   uploadFiles: async (formData: FormData) => {
+    if (typeof window !== 'undefined') {
+      try {
+        const uRaw = window.localStorage.getItem('costguard_user');
+        if (uRaw && JSON.parse(uRaw)?.role === 'Employee') {
+          throw new Error('Owner role required for write/upload/admin operations (Employee role is view-only).');
+        }
+      } catch (e: any) {
+        if (e?.message?.includes('Owner role required')) throw e;
+      }
+    }
+
     const headers = { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' };
     try {
       const res = await axios.post(`${LOCAL_API_URL}/upload`, formData, { timeout: 15000, headers });
@@ -474,15 +485,80 @@ export const api = {
       if (err?.response?.data?.detail) {
         throw new Error(err.response.data.detail);
       }
-      const resRemote = await axios.post(`${AWS_API_URL}/upload`, formData, { timeout: 15000, headers });
-      return resRemote.data;
+      try {
+        const resRemote = await axios.post(`${AWS_API_URL}/upload`, formData, { timeout: 15000, headers });
+        return resRemote.data;
+      } catch (remoteErr: any) {
+        if (remoteErr?.response?.data?.detail) {
+          throw new Error(remoteErr.response.data.detail);
+        }
+        // Offline / Vercel Demo Mode fallback with extension validation
+        const costFile = formData.get('cost_file') as File | null;
+        const name = (costFile?.name || '').toLowerCase();
+        if (!name.endsWith('.csv') && !name.endsWith('.parquet') && !name.endsWith('.xlsx')) {
+          throw new Error(`Unsupported file format for '${costFile?.name || 'file'}'. Allowed: .csv, .parquet, .xlsx`);
+        }
+        let rowsCount = 42;
+        if (costFile && name.endsWith('.csv')) {
+          const text = await costFile.text();
+          const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+          rowsCount = Math.max(1, lines.length - 1);
+        }
+        return {
+          status: 'success',
+          data_source: 'vercel-demo-fallback',
+          rows_processed: rowsCount,
+          anomalies_found: 8,
+          waste_found: 6,
+          hidden_costs_found: 5
+        };
+      }
     }
   },
   uploadFromS3: (bucketName: string, key = 'aws_cost_usage.csv', region = 'us-east-1') =>
     fetchWithFallback('/upload-s3', { bucket_name: bucketName, key, region }),
   login: async (username: string, password: string) => {
-    const res = await axios.post(`${LOCAL_API_URL}/auth/login`, { username, password }, { timeout: 3000 });
-    return res.data;
+    // 1. Try local FastAPI JWT auth
+    try {
+      const res = await axios.post(`${LOCAL_API_URL}/auth/login`, { username, password }, { timeout: 2500 });
+      return res.data;
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        throw new Error(err.response?.data?.detail || 'Invalid username or password.');
+      }
+    }
+
+    // 2. Try AWS Lambda JWT auth (if remote API active)
+    try {
+      if (AWS_API_URL !== LOCAL_API_URL) {
+        const resRemote = await axios.post(`${AWS_API_URL}/auth/login`, { username, password }, { timeout: 2500 });
+        return resRemote.data;
+      }
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        throw new Error(err.response?.data?.detail || 'Invalid username or password.');
+      }
+    }
+
+    // 3. Offline / Vercel Demo Auth Fallback (allows full recruiter testing without local backend)
+    const u = username.trim().toLowerCase();
+    if (u === 'owner' && password === 'owner123') {
+      return {
+        status: 'success',
+        access_token: 'demo-offline-owner-jwt',
+        token_type: 'bearer',
+        user: { username: 'owner', role: 'Owner', display_name: 'Company Owner (Full Access • Demo)' }
+      };
+    }
+    if (u === 'employee' && password === 'employee123') {
+      return {
+        status: 'success',
+        access_token: 'demo-offline-employee-jwt',
+        token_type: 'bearer',
+        user: { username: 'employee', role: 'Employee', display_name: 'FinOps Analyst (View Only • Demo)' }
+      };
+    }
+    throw new Error('Invalid username or password.');
   },
   downloadMonthlyPdf: async () => {
     const headers = getAuthHeaders();
