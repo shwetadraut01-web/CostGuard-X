@@ -115,3 +115,64 @@ export interface WhatIfSimulation {
   overall_percentage_savings: number;
   resources: any[];
 }
+
+export interface HiddenCostItem {
+  resource_id: string;
+  service: string;
+  environment: string;
+  hidden_type: string;
+  monthly_cost: number;
+  reason: string;
+  recommended_action: string;
+}
+
+export interface HiddenCostsSummary {
+  total_monthly_hidden_cost: number;
+  resource_count: number;
+  findings_count: number;
+  items: HiddenCostItem[];
+}
+
+export interface ForecastResponse {
+  model_used: string;
+  history: { date: string; actual_cost: number }[];
+  forecast: { date: string; predicted_cost: number; lower_bound: number; upper_bound: number }[];
+  current_30d_total: number;
+  forecast_next_30d_total: number;
+  pct_change: number;
+}
+
+export interface FinOpsAlert {
+  alert_id: string;
+  resource: string;
+  service: string;
+  environment: string;
+  cost_change_pct: number;
+  baseline_cost: number;
+  current_cost: number;
+  cause: string;
+  confidence: number;
+  action: string;
+  saving: number;
+  severity: string;
+  status: string;
+  snoozed_until?: string | null;
+  message_en: string;
+  message_ja: string;
+}
+
+export interface PredictiveAlert {
+  resource_id: string;
+  service: string;
+  environment: string;
+  model: string;
+  predicted_tomorrow_cost: number;
+  risk_score: number;
+  warning_message: string;
+}
+
+export interface AuthUser {
+  username: string;
+  role: 'Owner' | 'Employee' | string;
+  display_name?: string;
+}

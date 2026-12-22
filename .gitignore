@@ -25,3 +25,9 @@ infrastructure/terraform/lambda_payload.zip
 *.log
 .DS_Store
 .vercel
+
+# Runtime DB, Uploads & Academic Exports
+data/costguard.db
+data/uploads/
+data/backups/
+*.docx

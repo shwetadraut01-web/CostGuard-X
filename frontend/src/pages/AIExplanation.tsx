@@ -70,6 +70,7 @@ export const AIExplanationPage: React.FC<AIExplanationProps> = ({ wasteCases = [
     explanation: cases[0].explanation,
     source: cases[0].source
   });
+  const [v2Result, setV2Result] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
@@ -82,7 +83,7 @@ export const AIExplanationPage: React.FC<AIExplanationProps> = ({ wasteCases = [
     }
   }, [cases]);
 
-  const handleGenerate = async (item: typeof DEFAULT_CASES[0]) => {
+  const handleGenerate = async (item: typeof DEFAULT_CASES[0], lang: 'en' | 'ja' = 'en') => {
     setSelectedCase(item);
     setLoading(true);
     try {
@@ -92,16 +93,28 @@ export const AIExplanationPage: React.FC<AIExplanationProps> = ({ wasteCases = [
         service: item.service,
         environment: item.environment,
         current_daily_cost: item.daily_cost,
-        confidence_score: item.confidence_score,
+        confidence_score: Math.round(item.confidence_score),
         estimated_monthly_savings: item.estimated_monthly_savings,
-        evidence: item.evidence
+        evidence: item.evidence,
+        language: lang
       };
       
-      const res = await api.getExplanation(payload);
+      const [res, resV2] = await Promise.all([
+        api.getExplanation(payload),
+        api.getExplanationV2(payload)
+      ]);
+      if (resV2 && resV2.explanation_v2) {
+        setV2Result(resV2.explanation_v2);
+      }
       if (res && res.ai_explanation) {
         setExplanationResult({
           explanation: res.ai_explanation.explanation,
           source: res.ai_explanation.source || 'Amazon Bedrock Claude v3'
+        });
+      } else if (resV2?.explanation_v2?.narrative) {
+        setExplanationResult({
+          explanation: resV2.explanation_v2.narrative,
+          source: resV2.explanation_v2.source || 'Deterministic Engine v2'
         });
       } else {
         setExplanationResult({
@@ -185,12 +198,21 @@ export const AIExplanationPage: React.FC<AIExplanationProps> = ({ wasteCases = [
                   <Sparkles className="h-5 w-5 text-[#0A66C2]" />
                   <h3 className="text-sm font-bold text-[#111827]">Generated Business Explanation</h3>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
-                  {explanationResult.source}
-                </span>
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => handleGenerate(selectedCase, 'ja')}
+                    className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#0A66C2] hover:bg-[#084e96] text-white"
+                  >
+                    日本語で説明
+                  </button>
+                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
+                    {explanationResult.source}
+                  </span>
+                </div>
               </div>
 
-              <div className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-4 min-h-[160px] flex items-center justify-center">
+              <div className="bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl p-4 min-h-[120px] flex items-center justify-center">
                 {loading ? (
                   <div className="text-[#0A66C2] text-xs font-semibold animate-pulse flex items-center space-x-2">
                     <Send className="h-4 w-4 animate-spin" />
@@ -202,6 +224,15 @@ export const AIExplanationPage: React.FC<AIExplanationProps> = ({ wasteCases = [
                   </p>
                 )}
               </div>
+
+              {v2Result && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div><span className="font-bold text-[#0A66C2]">WHAT:</span> {v2Result.what}</div>
+                  <div><span className="font-bold text-emerald-700">SAVING:</span> {v2Result.saving}</div>
+                  <div className="sm:col-span-2"><span className="font-bold text-slate-800">WHY (Root Cause):</span> {v2Result.why}</div>
+                  <div className="sm:col-span-2"><span className="font-bold text-slate-800">ACTION:</span> {v2Result.action}</div>
+                </div>
+              )}
             </div>
 
             {/* Safety Guarantee Box */}

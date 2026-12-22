@@ -21,7 +21,9 @@
     "simulator": "Scenario Simulator",
     "ai_explanation": "Executive Report",
     "methodology": "Methodology & Formulas",
-    "jp_b2b": "B2B Enterprise View"
+    "jp_b2b": "B2B Enterprise View",
+    "alerts": "Alerts Center",
+    "factory": "Factory Mode"
   },
   "footer": {
     "advisory_title": "FinOps Advisory Mode",

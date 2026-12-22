@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './services/api';
-import type { SummaryKPIs, ServiceCost, EnvironmentCost, DailyTrend, AnomalyRecord, WasteCase } from './types';
+import type { SummaryKPIs, ServiceCost, EnvironmentCost, DailyTrend, AnomalyRecord, WasteCase, AuthUser } from './types';
 import type { CurrencyCode } from './utils/currency';
 import type { Language } from './utils/i18n';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
+import { UploadModal } from './components/UploadModal';
+import { ChatWidget } from './components/ChatWidget';
+import { LoginModal } from './components/LoginModal';
 import { ExecutiveDashboardPage } from './pages/ExecutiveDashboard';
 import { CostExplorerPage } from './pages/CostExplorer';
 import { AnomalyExplorerPage } from './pages/AnomalyExplorer';
@@ -14,6 +17,8 @@ import { WhatIfSimulatorPage } from './pages/WhatIfSimulator';
 import { AIExplanationPage } from './pages/AIExplanation';
 import { MethodologyPage } from './pages/Methodology';
 import { JapaneseB2BPage } from './pages/JapaneseB2BPage';
+import { AlertsPage } from './pages/AlertsPage';
+import { FactoryModePage } from './pages/FactoryMode';
 
 const getInitialTab = () => {
   if (typeof window !== 'undefined') {
@@ -48,6 +53,23 @@ export const App: React.FC = () => {
   const [anomalies, setAnomalies] = useState<AnomalyRecord[]>([]);
   const [wasteCases, setWasteCases] = useState<WasteCase[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [uploadModalOpen, setUploadModalOpen] = useState<boolean>(false);
+  const [loginModalOpen, setLoginModalOpen] = useState<boolean>(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = window.localStorage.getItem('costguard_user');
+      if (saved) {
+        try { return JSON.parse(saved); } catch { return null; }
+      }
+    }
+    return null;
+  });
+
+  const handleLogout = () => {
+    window.localStorage.removeItem('costguard_jwt');
+    window.localStorage.removeItem('costguard_user');
+    setAuthUser(null);
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -120,6 +142,9 @@ export const App: React.FC = () => {
         dateRange={dateRange}
         onDateRangeChange={setDateRange}
         onNavigate={handleNavigate}
+        authUser={authUser}
+        onOpenLogin={() => setLoginModalOpen(true)}
+        onLogout={handleLogout}
       />
 
       <div className="flex flex-1">
@@ -142,8 +167,13 @@ export const App: React.FC = () => {
               currency={currency}
               language={language}
               theme={theme}
+              onOpenUploadModal={() => setUploadModalOpen(true)}
             />
           )}
+
+          {activeTab === 'alerts' && <AlertsPage currency={currency} language={language} />}
+
+          {activeTab === 'factory' && <FactoryModePage currency={currency} />}
 
           {activeTab === 'explorer' && (
             <CostExplorerPage
@@ -194,6 +224,21 @@ export const App: React.FC = () => {
           {activeTab === 'methodology' && <MethodologyPage language={language} theme={theme} />}
         </main>
       </div>
+
+      <UploadModal
+        isOpen={uploadModalOpen}
+        onClose={() => setUploadModalOpen(false)}
+        onSuccess={loadData}
+      />
+      <LoginModal
+        isOpen={loginModalOpen}
+        onClose={() => setLoginModalOpen(false)}
+        onLoginSuccess={(u) => {
+          setAuthUser(u);
+          loadData();
+        }}
+      />
+      <ChatWidget language={language} />
     </div>
   );
 };

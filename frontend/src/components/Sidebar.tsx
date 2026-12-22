@@ -10,7 +10,9 @@ import {
   Sparkles,
   BookOpen,
   ShieldCheck,
-  Building2
+  Building2,
+  BellRing,
+  Factory
 } from 'lucide-react';
 import type { Language } from '../utils/i18n';
 import { getTranslation } from '../utils/i18n';
@@ -40,6 +42,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'explorer', key: 'nav.explorer', icon: Search },
     { id: 'anomalies', key: 'nav.anomalies', icon: AlertTriangle, badge: anomaliesCount },
     { id: 'waste', key: 'nav.waste', icon: Flame, badge: wasteCount },
+    { id: 'alerts', key: 'nav.alerts', icon: BellRing },
+    { id: 'factory', key: 'nav.factory', icon: Factory },
     { id: 'resource', key: 'nav.resource', icon: HardDrive },
     { id: 'simulator', key: 'nav.simulator', icon: Sliders },
     { id: 'ai-explanation', key: 'nav.ai_explanation', icon: Sparkles },

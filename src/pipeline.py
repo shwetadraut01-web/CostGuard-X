@@ -70,6 +70,7 @@ class CostGuardPipeline:
         
         # 7. Waste Fingerprinting
         df_waste = self.waste_engine.analyze_resource_waste(df_features, df_anomalies)
+        hidden_costs = self.waste_engine.find_hidden_costs(df_features)
         
         # 8. Temporal Evidence Correlation
         temporal_matches = self.evidence_engine.correlate_events(df_anomalies, df_events)
@@ -79,77 +80,80 @@ class CostGuardPipeline:
         total_avoidable_monthly = 0.0
         
         for _, w_row in df_waste.iterrows():
-            rid = w_row["resource_id"]
-            cat = w_row["category"]
-            daily_c = float(w_row["daily_cost"])
-            cpu = float(w_row["cpu_utilization"])
-            runtime = float(w_row["runtime_hours"])
-            env = str(w_row["environment"])
-            evidence = w_row["evidence"]
-            is_waste = bool(w_row["is_waste"])
-            
-            # Counterfactual savings
-            savings = self.counterfactual.calculate_resource_savings(
-                daily_cost=daily_c,
-                category=cat,
-                runtime_hours=runtime
-            )
-            
-            # Confidence score
-            has_ev = any(m["resource_id"] == rid for m in temporal_matches)
-            conf_res = self.confidence_engine.calculate_confidence_score(
-                category=cat,
-                cpu_utilization=cpu,
-                runtime_hours=runtime,
-                environment=env,
-                has_temporal_event=has_ev
-            )
-            
-            # Advisory Recommendation
-            rec = self.advisory_engine.generate_recommendation(
-                resource_id=rid,
-                category=cat,
-                confidence_score=conf_res["score"],
-                daily_cost=daily_c,
-                avoidable_daily=savings["potential_avoidable_daily"],
-                environment=env,
-                evidence=evidence
-            )
+            try:
+                rid = w_row["resource_id"]
+                cat = w_row["category"]
+                daily_c = float(w_row["daily_cost"])
+                cpu = float(w_row["cpu_utilization"])
+                runtime = float(w_row["runtime_hours"])
+                env = str(w_row["environment"])
+                evidence = w_row["evidence"]
+                is_waste = bool(w_row["is_waste"])
+                
+                # Counterfactual savings
+                savings = self.counterfactual.calculate_resource_savings(
+                    daily_cost=daily_c,
+                    category=cat,
+                    runtime_hours=runtime
+                )
+                
+                # Confidence score
+                has_ev = any(m["resource_id"] == rid for m in temporal_matches)
+                conf_res = self.confidence_engine.calculate_confidence_score(
+                    category=cat,
+                    cpu_utilization=cpu,
+                    runtime_hours=runtime,
+                    environment=env,
+                    has_temporal_event=has_ev
+                )
+                
+                # Advisory Recommendation
+                rec = self.advisory_engine.generate_recommendation(
+                    resource_id=rid,
+                    category=cat,
+                    confidence_score=conf_res["score"],
+                    daily_cost=daily_c,
+                    avoidable_daily=savings["potential_avoidable_daily"],
+                    environment=env,
+                    evidence=evidence
+                )
 
-            # LLM explanation payload
-            llm_payload = {
-                "resource_id": rid,
-                "service": w_row["service"],
-                "environment": env,
-                "current_daily_cost": daily_c,
-                "category": cat,
-                "confidence_score": conf_res["score"],
-                "estimated_monthly_savings": savings["potential_avoidable_monthly"],
-                "evidence": evidence
-            }
+                # LLM explanation payload
+                llm_payload = {
+                    "resource_id": rid,
+                    "service": w_row["service"],
+                    "environment": env,
+                    "current_daily_cost": daily_c,
+                    "category": cat,
+                    "confidence_score": conf_res["score"],
+                    "estimated_monthly_savings": savings["potential_avoidable_monthly"],
+                    "evidence": evidence
+                }
 
-            explanation_res = self.explainer.generate_explanation(llm_payload)
+                explanation_res = self.explainer.generate_explanation(llm_payload)
 
-            if is_waste:
-                total_avoidable_monthly += savings["potential_avoidable_monthly"]
+                if is_waste:
+                    total_avoidable_monthly += savings["potential_avoidable_monthly"]
 
-            waste_items.append({
-                "resource_id": rid,
-                "service": w_row["service"],
-                "instance_type": w_row["instance_type"],
-                "environment": env,
-                "application": w_row["application"],
-                "category": cat,
-                "is_waste": is_waste,
-                "daily_cost": daily_c,
-                "cpu_utilization": cpu,
-                "memory_utilization": float(w_row["memory_utilization"]),
-                "runtime_hours": runtime,
-                "counterfactual": savings,
-                "confidence": conf_res,
-                "recommendation": rec,
-                "ai_explanation": explanation_res
-            })
+                waste_items.append({
+                    "resource_id": rid,
+                    "service": w_row["service"],
+                    "instance_type": w_row["instance_type"],
+                    "environment": env,
+                    "application": w_row["application"],
+                    "category": cat,
+                    "is_waste": is_waste,
+                    "daily_cost": daily_c,
+                    "cpu_utilization": cpu,
+                    "memory_utilization": float(w_row["memory_utilization"]),
+                    "runtime_hours": runtime,
+                    "counterfactual": savings,
+                    "confidence": conf_res,
+                    "recommendation": rec,
+                    "ai_explanation": explanation_res
+                })
+            except Exception as exc:
+                logger.warning(f"Skipping resource row due to processing error: {exc}")
 
         summary_kpis["total_anomalies"] = len(df_anomalies)
         summary_kpis["total_waste_cases"] = len([w for w in waste_items if w["is_waste"]])
@@ -171,5 +175,6 @@ class CostGuardPipeline:
             "attribution": attribution,
             "anomalies": df_anomalies.to_dict(orient="records") if not df_anomalies.empty else [],
             "waste_cases": waste_items,
+            "hidden_costs": hidden_costs,
             "temporal_events": temporal_matches
         }

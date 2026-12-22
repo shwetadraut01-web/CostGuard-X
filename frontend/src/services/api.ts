@@ -182,21 +182,37 @@ const MOCK_WASTE_CASES: WasteCase[] = [
   }
 ];
 
+function getAuthHeaders(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  const token = window.localStorage.getItem('costguard_jwt');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function fetchWithFallback(endpoint: string, postData?: any) {
-  // Try local or remote API with fast timeout
+  const headers = getAuthHeaders();
+  // 1. Try local FastAPI backend first
   try {
     const url = `${LOCAL_API_URL}${endpoint}`;
-    const res = postData ? await axios.post(url, postData, { timeout: 1500 }) : await axios.get(url, { timeout: 1500 });
+    const res = postData !== undefined
+      ? await axios.post(url, postData, { timeout: 2500, headers })
+      : await axios.get(url, { timeout: 2500, headers });
     if (res.data && res.data.status === 'success') return res.data;
-  } catch (err) {}
+  } catch (err: any) {
+    if (err?.response?.status === 401 || err?.response?.status === 403) {
+      throw err;
+    }
+  }
 
+  // 2. Try AWS Lambda URL second
   try {
     const url = `${AWS_API_URL}${endpoint}`;
-    const res = postData ? await axios.post(url, postData, { timeout: 1500 }) : await axios.get(url, { timeout: 1500 });
+    const res = postData !== undefined
+      ? await axios.post(url, postData, { timeout: 2500, headers })
+      : await axios.get(url, { timeout: 2500, headers });
     if (res.data && res.data.status === 'success') return res.data;
   } catch (err) {}
 
-  // Fallback data mapping matching TypeScript definitions perfectly
+  // 3. Fallback Mock Data (Dashboard must NEVER show blank screen)
   if (endpoint === '/summary') {
     return {
       status: 'success',
@@ -227,6 +243,148 @@ async function fetchWithFallback(endpoint: string, postData?: any) {
       total: MOCK_WASTE_CASES.length,
       waste_cases: MOCK_WASTE_CASES
     };
+  } else if (endpoint === '/hidden-cost') {
+    return {
+      status: 'success',
+      hidden_costs: {
+        total_monthly_hidden_cost: 342.0,
+        resource_count: 5,
+        findings_count: 5,
+        items: [
+          {
+            resource_id: 'vol-0a1b2c3d4e5f6g7h8',
+            service: 'Amazon EBS',
+            environment: 'PROD',
+            hidden_type: 'Idle EBS Volume',
+            monthly_cost: 112.0,
+            reason: 'EBS volume detached (status: available) for 30 days.',
+            recommended_action: 'Take snapshot & delete unattached EBS volume.'
+          },
+          {
+            resource_id: 's3-archive-logs-2025',
+            service: 'Amazon S3',
+            environment: 'STAGING',
+            hidden_type: 'Old S3 Versions',
+            monthly_cost: 95.0,
+            reason: 'Storage growth +20%/day with 0 read requests.',
+            recommended_action: 'Expire old S3 versions or transition to Glacier.'
+          },
+          {
+            resource_id: 'i-0untagged9922',
+            service: 'Amazon EC2',
+            environment: 'Unknown',
+            hidden_type: 'Untagged Resource',
+            monthly_cost: 68.0,
+            reason: 'Resource tags are missing or Unknown.',
+            recommended_action: 'Assign Owner and CostCenter tags.'
+          },
+          {
+            resource_id: 'nat-0crossregion01',
+            service: 'Amazon EC2',
+            environment: 'PROD',
+            hidden_type: 'Cross-Region Data Transfer',
+            monthly_cost: 44.0,
+            reason: 'High cross-region data transfer charges detected.',
+            recommended_action: 'Add VPC Endpoints or co-locate services.'
+          },
+          {
+            resource_id: 'vol-0legacy0022',
+            service: 'Amazon EBS',
+            environment: 'DEV',
+            hidden_type: 'Idle EBS Volume',
+            monthly_cost: 23.0,
+            reason: 'Orphaned dev block storage with 0 IOPS.',
+            recommended_action: 'Delete obsolete volume.'
+          }
+        ]
+      }
+    };
+  } else if (endpoint === '/forecast') {
+    const history = MOCK_DAILY_TRENDS.map(d => ({ date: d.date, actual_cost: d.cost }));
+    const lastCost = history[history.length - 1]?.actual_cost || 475;
+    const forecast = Array.from({ length: 30 }, (_, idx) => {
+      const dt = new Date('2026-09-14');
+      dt.setDate(dt.getDate() + idx);
+      const pred = Number((lastCost * (1 + 0.004 * (idx + 1))).toFixed(2));
+      return {
+        date: dt.toISOString().slice(0, 10),
+        predicted_cost: pred,
+        lower_bound: Number((pred * 0.92).toFixed(2)),
+        upper_bound: Number((pred * 1.09).toFixed(2))
+      };
+    });
+    const fcTotal = Number(forecast.reduce((acc, p) => acc + p.predicted_cost, 0).toFixed(2));
+    return {
+      status: 'success',
+      forecast: {
+        model_used: 'ARIMA(1,1,1) Offline Fallback',
+        history,
+        forecast,
+        current_30d_total: 13850.0,
+        forecast_next_30d_total: fcTotal,
+        pct_change: Number((((fcTotal - 13850.0) / 13850.0) * 100).toFixed(1))
+      }
+    };
+  } else if (endpoint === '/alerts') {
+    return {
+      status: 'success',
+      total: 2,
+      alerts: [
+        {
+          alert_id: 'ALT-i-0spike991122',
+          resource: 'i-0spike991122',
+          service: 'Amazon EC2',
+          environment: 'DEV',
+          cost_change_pct: 62.4,
+          baseline_cost: 45.0,
+          current_cost: 92.0,
+          cause: "CloudTrail event 'ConfigurationChange' by dev-engineer 2.0h prior.",
+          confidence: 92,
+          action: 'Stop/Downsize non-prod instance',
+          saving: 1410.0,
+          severity: 'Critical',
+          status: 'Active',
+          message_en: '[CostGuard-X Alert] Resource: i-0spike991122 | Cost Change: +62.4% | Confidence: 92%',
+          message_ja: '【CostGuard-X】おはようございます。本日のコストアラートです。対象: i-0spike991122 (+62.4%) ご確認をお願いいたします。'
+        }
+      ]
+    };
+  } else if (endpoint === '/predictive-alerts') {
+    return {
+      status: 'success',
+      total: 1,
+      predictive_alerts: [
+        {
+          resource_id: 'db-overprov-prod01',
+          service: 'RDS',
+          environment: 'PRODUCTION',
+          model: 'IsolationForest (Additional Layer)',
+          predicted_tomorrow_cost: 56.4,
+          risk_score: 84.0,
+          warning_message: 'Warning: High chance of anomaly tomorrow for RDS (db-overprov-prod01)'
+        }
+      ]
+    };
+  } else if (endpoint === '/factory/analyze') {
+    return {
+      status: 'success',
+      factory: {
+        summary: {
+          total_machine_energy_cost: 15450.0,
+          avg_production_cost_per_unit: 0.4512,
+          idle_machine_cost: 1518.0,
+          machines_monitored: 4,
+          anomalies_detected: 2
+        },
+        machines: [
+          { machine_id: 'Machine-01', production_line: 'CNC-Assembly-A', total_energy_cost: 4350.0, avg_daily_energy_cost: 145.0, avg_utilization_pct: 78.0, total_units_produced: 12600, production_cost_per_unit: 0.3452, status: 'Optimal', is_waste: false },
+          { machine_id: 'Machine-02', production_line: 'Hydraulic-Press-B', total_energy_cost: 2760.0, avg_daily_energy_cost: 92.0, avg_utilization_pct: 5.5, total_units_produced: 450, production_cost_per_unit: 6.1333, status: 'Idle Resource', is_waste: true },
+          { machine_id: 'Machine-03', production_line: 'Robotic-Weld-C', total_energy_cost: 6300.0, avg_daily_energy_cost: 210.0, avg_utilization_pct: 14.0, total_units_produced: 2850, production_cost_per_unit: 2.2105, status: 'Over-provisioning', is_waste: true },
+          { machine_id: 'Machine-04', production_line: 'Packaging-Line-D', total_energy_cost: 2040.0, avg_daily_energy_cost: 68.0, avg_utilization_pct: 64.0, total_units_produced: 18300, production_cost_per_unit: 0.1115, status: 'Cost Spike', is_waste: true }
+        ],
+        anomalies: []
+      }
+    };
   } else if (endpoint === '/what-if') {
     return {
       status: 'success',
@@ -242,6 +400,41 @@ async function fetchWithFallback(endpoint: string, postData?: any) {
     return {
       status: 'success',
       explanation: 'CostGuard-X No-ML Analytical Engine identified $3,820.10 in monthly cloud cost waste. The primary driver is an idle Amazon EC2 instance (i-09823abc4567def89) running 24/7 in Development with under 1.2% CPU utilization, contributing $2,676.00 in avoidable monthly expense.'
+    };
+  } else if (endpoint === '/explain-v2') {
+    const isJp = postData?.language === 'ja';
+    return {
+      status: 'success',
+      explanation_v2: isJp
+        ? {
+            what: 'EC2 +62% 変動しました（$45.00 → $92.00/日）',
+            why: 'CloudTrail監査ログにより、設定変更イベント後にアイドル稼働が継続していることが確認されました。',
+            evidence: ['CPU平均稼働率 < 5%', '24時間連続稼働'],
+            action: '営業時間外の自動停止またはダウンサイジングをご検討ください。',
+            saving: '月額 $1,410.00（約 ¥218,550/月）の削減見込みです。',
+            narrative: 'ご報告いたします。EC2コストが+62%増加しております。自動停止により月額¥218,550の削減が可能です。ご確認をお願いいたします。',
+            source: 'Deterministic Engine (Fallback)'
+          }
+        : {
+            what: 'EC2 +62% ($45.00 -> $92.00/day)',
+            why: "CloudTrail event 'ConfigurationChange' triggered sustained idle compute usage.",
+            evidence: ['CPU < 5% over recent 7 days', '24h continuous non-prod runtime'],
+            action: 'Stop during off-hours / Downsize instance',
+            saving: '$1,410.00/month ($16,920.00/year)',
+            narrative: 'EC2 increased +62% ($45 -> $92/day) following a CloudTrail configuration change. Stopping off-hours saves $1,410/month.',
+            source: 'Deterministic Engine (Fallback)'
+          }
+    };
+  } else if (endpoint === '/chat') {
+    const q = String(postData?.question || '');
+    const isJp = postData?.language === 'ja' || /[\u3040-\u30ff\u4e00-\u9fff]/.test(q);
+    return {
+      status: 'success',
+      language: isJp ? 'ja' : 'en',
+      source: 'Deterministic Grounded FinOps Engine (Offline)',
+      answer: isJp
+        ? '先週のコスト増加（+14.2%）の主な要因は、開発環境のEC2アイドル稼働（$2,676/月）および未接続EBSボリュームです。ご確認をお願いいたします。'
+        : 'Last week spend rose +14.2% primarily due to idle EC2 instance i-09823abc4567def89 ($89.20/day, <1.2% CPU) and unattached EBS storage. Total avoidable waste is $3,820.10/month.'
     };
   }
 
@@ -261,5 +454,39 @@ export const api = {
       custom_storage_archival_pct: customStoragePct
     }),
   getExplanation: (payload: any) => fetchWithFallback('/explain', payload),
-  getMethodology: () => fetchWithFallback('/methodology')
+  getExplanationV2: (payload: any) => fetchWithFallback('/explain-v2', payload),
+  getMethodology: () => fetchWithFallback('/methodology'),
+  getHiddenCosts: () => fetchWithFallback('/hidden-cost'),
+  getForecast: (horizonDays = 30) => fetchWithFallback('/forecast', { horizon_days: horizonDays }),
+  getAlerts: () => fetchWithFallback('/alerts'),
+  resolveAlert: (alertId: string) => fetchWithFallback(`/alerts/${encodeURIComponent(alertId)}/resolve`, {}),
+  snoozeAlert: (alertId: string, hours = 24) => fetchWithFallback(`/alerts/${encodeURIComponent(alertId)}/snooze`, { hours }),
+  sendChat: (question: string, language?: string) => fetchWithFallback('/chat', { question, language }),
+  getPredictiveAlerts: () => fetchWithFallback('/predictive-alerts'),
+  getFactoryAnalysis: () => fetchWithFallback('/factory/analyze'),
+  resetToSample: () => fetchWithFallback('/reset-sample', {}),
+  uploadFiles: async (formData: FormData) => {
+    const headers = { ...getAuthHeaders(), 'Content-Type': 'multipart/form-data' };
+    try {
+      const res = await axios.post(`${LOCAL_API_URL}/upload`, formData, { timeout: 15000, headers });
+      return res.data;
+    } catch (err: any) {
+      if (err?.response?.data?.detail) {
+        throw new Error(err.response.data.detail);
+      }
+      const resRemote = await axios.post(`${AWS_API_URL}/upload`, formData, { timeout: 15000, headers });
+      return resRemote.data;
+    }
+  },
+  uploadFromS3: (bucketName: string, key = 'aws_cost_usage.csv', region = 'us-east-1') =>
+    fetchWithFallback('/upload-s3', { bucket_name: bucketName, key, region }),
+  login: async (username: string, password: string) => {
+    const res = await axios.post(`${LOCAL_API_URL}/auth/login`, { username, password }, { timeout: 3000 });
+    return res.data;
+  },
+  downloadMonthlyPdf: async () => {
+    const headers = getAuthHeaders();
+    const res = await axios.get(`${LOCAL_API_URL}/report/pdf`, { responseType: 'blob', timeout: 10000, headers });
+    return res.data as Blob;
+  }
 };

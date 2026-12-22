@@ -1,8 +1,9 @@
 import React from 'react';
-import { ShieldAlert, RefreshCw, DollarSign, Calendar, Layers, MapPin, CheckCircle, Building2, Lock } from 'lucide-react';
+import { ShieldAlert, RefreshCw, DollarSign, Calendar, Layers, MapPin, CheckCircle, Building2, Lock, User } from 'lucide-react';
 import type { CurrencyCode } from '../utils/currency';
 import type { Language } from '../utils/i18n';
 import { getTranslation } from '../utils/i18n';
+import type { AuthUser } from '../types';
 
 interface HeaderProps {
   onRefresh?: () => void;
@@ -20,6 +21,9 @@ interface HeaderProps {
   theme?: 'light' | 'dark';
   onThemeChange?: (theme: 'light' | 'dark') => void;
   onNavigate?: (tab: string) => void;
+  authUser?: AuthUser | null;
+  onOpenLogin?: () => void;
+  onLogout?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -36,6 +40,9 @@ export const Header: React.FC<HeaderProps> = ({
   dateRange,
   onDateRangeChange,
   onNavigate,
+  authUser,
+  onOpenLogin,
+  onLogout,
 }) => {
   const t = (key: string) => getTranslation(language, key);
   const isJP = language === 'ja';
@@ -172,6 +179,28 @@ export const Header: React.FC<HeaderProps> = ({
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>{t('header.refresh')}</span>
           </button>
+        )}
+
+        {/* Auth Role Pill / Login */}
+        {authUser ? (
+          <button
+            onClick={onLogout}
+            title="Click to sign out"
+            className="flex items-center space-x-1.5 bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px] px-2.5 py-1 rounded-md"
+          >
+            <User className="h-3.5 w-3.5" />
+            <span>{authUser.role}</span>
+          </button>
+        ) : (
+          onOpenLogin && (
+            <button
+              onClick={onOpenLogin}
+              className="flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-[11px] px-2.5 py-1 rounded-md"
+            >
+              <Lock className="h-3.5 w-3.5 text-[#0A66C2]" />
+              <span>Login</span>
+            </button>
+          )
         )}
       </div>
     </header>

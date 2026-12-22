@@ -90,6 +90,47 @@ class WasteFingerprintEngine:
                 evidence.append(f"Sudden daily cost increase of +{pct_change:.1f}%.")
                 evidence.append(f"Cost jumped to ${recent_daily_cost:.2f}/day without matching CPU/request growth.")
 
+            # 7. Hidden Cost Rule: Old S3 Versions
+            elif "s3" in srv.lower() and storage_growth > 15.0 and (
+                float(recent["request_count"].sum()) == 0.0 if "request_count" in recent.columns else request_growth <= 0.0
+            ):
+                matched_rule = "RULE_HIDDEN_S3_01"
+                category = "Old S3 Versions"
+                is_waste = True
+                evidence.append(f"S3 storage grew +{storage_growth:.1f}%/day while request count remained 0.")
+                evidence.append("Stale object versions likely accumulating without lifecycle expiration.")
+
+            # 8. Hidden Cost Rule: Idle EBS Volume
+            elif "ebs" in srv.lower() and (
+                (str(recent["status"].iloc[-1]).lower() == "available" if "status" in recent.columns else False)
+                or (avg_cpu == 0.0 and (float(recent["network_in"].mean()) == 0.0 if "network_in" in recent.columns else True))
+            ) and recent_daily_cost >= 0.2:
+                matched_rule = "RULE_HIDDEN_EBS_01"
+                category = "Idle EBS Volume"
+                is_waste = True
+                evidence.append("EBS volume appears unattached ('available') or has zero compute/network attachment.")
+                evidence.append(f"Silently billing ${recent_daily_cost:.2f}/day (${recent_daily_cost * 30:.2f}/mo).")
+
+            # 9. Hidden Cost Rule: Cross-Region Data Transfer
+            elif (
+                "transfer" in str(recent["usage_type"].iloc[-1]).lower() if "usage_type" in recent.columns else False
+            ) or (float(recent["transfer_cost"].mean()) >= 5.0 if "transfer_cost" in recent.columns else False):
+                matched_rule = "RULE_HIDDEN_XFER_01"
+                category = "Cross-Region Data Transfer"
+                is_waste = True
+                evidence.append("High cross-region or egress data transfer charges detected.")
+                evidence.append("Consider VPC endpoints or co-locating chatty services in the same AZ/region.")
+
+            # 10. Hidden Cost Rule: Untagged Resource
+            elif ("tags" in recent.columns and str(recent["tags"].iloc[-1]).strip() in ("", "Unknown", "nan", "None")) or (
+                env in ("unknown", "", "nan")
+            ):
+                matched_rule = "RULE_HIDDEN_TAG_01"
+                category = "Untagged Resource"
+                is_waste = True
+                evidence.append("Resource lacks mandatory FinOps ownership/environment tags ('Unknown' or missing).")
+                evidence.append("Untagged assets create blind spots in departmental cost attribution.")
+
             if category is not None:
                 waste_cases.append({
                     "resource_id": rid,
@@ -110,3 +151,90 @@ class WasteFingerprintEngine:
         df_waste = pd.DataFrame(waste_cases)
         logger.info(f"Waste Fingerprinting analysis complete. Categorized {len(df_waste)} cases.")
         return df_waste
+
+    def find_hidden_costs(self, df_features: pd.DataFrame) -> Dict[str, Any]:
+        """
+        Evaluates all 4 Hidden Cost Finder rules independently so every hidden cost
+        (Untagged Resource, Idle EBS Volume, Old S3 Versions, Cross-Region Data Transfer)
+        is surfaced with monthly cost and recommended FinOps action.
+        """
+        if df_features is None or df_features.empty:
+            return {"total_monthly_hidden_cost": 0.0, "resource_count": 0, "items": []}
+
+        items: List[Dict[str, Any]] = []
+        for rid, group in df_features.groupby("resource_id"):
+            g = group.copy().sort_values(by="timestamp")
+            recent = g.tail(7)
+            srv = str(recent["service"].iloc[-1]) if "service" in recent.columns else "Unknown"
+            env = str(recent["environment"].iloc[-1]) if "environment" in recent.columns else "Unknown"
+            daily_cost = float(recent["cost"].mean()) if "cost" in recent.columns else 0.0
+            monthly_cost = round(daily_cost * 30.0, 2)
+            storage_growth = float(recent["storage_growth_pct"].mean()) if "storage_growth_pct" in recent.columns else 0.0
+            req_sum = float(recent["request_count"].sum()) if "request_count" in recent.columns else 0.0
+            usage_type = str(recent["usage_type"].iloc[-1]).lower() if "usage_type" in recent.columns else ""
+            status_val = str(recent["status"].iloc[-1]).lower() if "status" in recent.columns else ""
+            tags_val = str(recent["tags"].iloc[-1]).strip() if "tags" in recent.columns else ""
+            transfer_c = float(recent["transfer_cost"].mean()) if "transfer_cost" in recent.columns else 0.0
+            avg_cpu = float(recent["cpu_utilization"].mean()) if "cpu_utilization" in recent.columns else 0.0
+
+            # Rule 1: Untagged Resource
+            if (
+                ("tags" in recent.columns and tags_val in ("", "Unknown", "nan", "None"))
+                or env.strip() in ("", "Unknown", "unknown", "nan", "None")
+            ):
+                items.append({
+                    "resource_id": rid,
+                    "service": srv,
+                    "environment": env,
+                    "hidden_type": "Untagged Resource",
+                    "monthly_cost": monthly_cost,
+                    "reason": "Missing or 'Unknown' FinOps cost-allocation tags.",
+                    "recommended_action": "Apply Owner, Environment, and CostCenter tags via AWS Tag Editor."
+                })
+
+            # Rule 2: Idle EBS Volume
+            if "ebs" in srv.lower() and (
+                status_val == "available" or (avg_cpu == 0.0 and daily_cost > 0.0)
+            ):
+                items.append({
+                    "resource_id": rid,
+                    "service": srv,
+                    "environment": env,
+                    "hidden_type": "Idle EBS Volume",
+                    "monthly_cost": monthly_cost,
+                    "reason": "EBS volume is detached ('available') or unused while incurring GB-Mo fees.",
+                    "recommended_action": "Take a final snapshot and delete unattached EBS volume."
+                })
+
+            # Rule 3: Old S3 Versions
+            if "s3" in srv.lower() and storage_growth > 15.0 and req_sum == 0.0:
+                items.append({
+                    "resource_id": rid,
+                    "service": srv,
+                    "environment": env,
+                    "hidden_type": "Old S3 Versions",
+                    "monthly_cost": monthly_cost,
+                    "reason": f"Storage grew +{storage_growth:.1f}%/day with 0 read/get requests.",
+                    "recommended_action": "Add S3 Lifecycle policy to expire noncurrent versions or move to Glacier."
+                })
+
+            # Rule 4: Cross-Region Data Transfer
+            if "transfer" in usage_type or "datatransfer" in usage_type or transfer_c >= 5.0:
+                items.append({
+                    "resource_id": rid,
+                    "service": srv,
+                    "environment": env,
+                    "hidden_type": "Cross-Region Data Transfer",
+                    "monthly_cost": round(max(monthly_cost, transfer_c * 30.0), 2),
+                    "reason": "Elevated cross-region / data transfer charges detected.",
+                    "recommended_action": "Use VPC Gateway Endpoints or co-locate services within a single region."
+                })
+
+        unique_resources = len({item["resource_id"] for item in items})
+        total_monthly = round(sum(item["monthly_cost"] for item in items), 2)
+        return {
+            "total_monthly_hidden_cost": total_monthly,
+            "resource_count": unique_resources,
+            "findings_count": len(items),
+            "items": items
+        }

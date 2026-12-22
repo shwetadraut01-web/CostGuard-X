@@ -39,6 +39,9 @@ async def global_exception_handler(request, exc):
 
 app.include_router(api_router)
 
+if os.getenv("ENABLE_DAILY_SCHEDULER", "false").lower() == "true":
+    PipelineService.start_scheduler()
+
 @app.get("/")
 def read_root():
     return {

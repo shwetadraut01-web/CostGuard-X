@@ -1,6 +1,7 @@
+# Frontend currently hosted on Vercel - https://costguard-x.vercel.app - Amplify config kept as alternative.
 resource "aws_amplify_app" "costguard_frontend" {
   name       = "${var.project_name}-frontend"
-  repository = "https://github.com/user/costguard-x"
+  repository = "https://github.com/shwetadraut01-web/CostGuard-X"
 
   build_spec = <<-EOT
     version: 1

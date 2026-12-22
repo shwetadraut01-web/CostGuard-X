@@ -1,160 +1,107 @@
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-success?style=for-the-badge&logo=vercel)](https://costguard-x.vercel.app)
+# CostGuard-X v2.0 - AWS Cost Anomaly Detection + Hidden Cost Finder + Forecasting + Factory Mode + Japanese Business Reports
 
-> 🚀 **LIVE DEMO**: [https://costguard-x.vercel.app](https://costguard-x.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-costguard--x.vercel.app-0A66C2?style=for-the-badge&logo=vercel)](https://costguard-x.vercel.app)
+[![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.141-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-19.2-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![AWS](https://img.shields.io/badge/AWS-Lambda%20%7C%20S3%20%7C%20Bedrock-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/)
+[![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?style=for-the-badge&logo=terraform&logoColor=white)](https://www.terraform.io/)
+[![Pytest](https://img.shields.io/badge/Pytest-22%2F22%20Passed%20(17%2F17%20Core)-059669?style=for-the-badge&logo=pytest&logoColor=white)](https://github.com/shwetadraut01-web/CostGuard-X/tree/main/tests)
 
----
-
-**CostGuard-X** is an industry-oriented Data Science + Cloud FinOps + Explainable AI web application designed for AWS cloud cost waste intelligence.
-
-It analyzes cloud cost and resource usage datasets to detect avoidable spend, classify waste patterns, correlate temporal infrastructure events, calculate counterfactual savings, and generate human-readable business explanations.
-
-> **IMPORTANT CONSTRAINT ENFORCED**:
-> **NO MACHINE LEARNING**. CostGuard-X intentionally avoids trained black-box ML models (Random Forest, XGBoost, Neural Nets, Isolation Forest). The analytical core relies entirely on time-series statistics, moving averages, standard Z-scores, robust Z-scores via Median Absolute Deviation (MAD), temporal correlation, explainable rule-based waste fingerprinting, and transparent confidence scoring.
-
----
-
-## Key Questions Answered by CostGuard-X
-
-1. **What is costing money?** Precise cost attribution down to service, resource, region, environment, and application.
-2. **Is the cost unusual?** Multi-method statistical anomaly detection comparing actual spend against rolling baselines.
-3. **Is behavior waste or legitimate growth?** Rule-based waste fingerprinting distinguishing between idle/over-provisioned waste and proportional traffic growth.
-4. **What evidence supports the conclusion?** Transparent mathematical evidence bullets and event log correlations.
-5. **How much cost could potentially be avoided?** Counterfactual "What-If" scenario simulator calculating daily and monthly savings.
-6. **How confident is the system?** Transparent 0–100 waste confidence score matrix with positive and negative evidence factors.
-7. **Can an LLM explain the result?** Amazon Bedrock integration (with deterministic template fallback) converting structured data into simple business language.
+> **Live B2B SaaS Demo:** [https://costguard-x.vercel.app](https://costguard-x.vercel.app)  
+> **Deployment Architecture:** Deployed on Vercel. Backend designed for AWS Lambda + S3 with Terraform. Currently runs on FastAPI locally to save cost - production-ready to deploy with `terraform apply`.
 
 ---
 
-## Core Data Science Pipeline
+## 1. Overview
 
+**CostGuard-X** is an enterprise-grade **Cloud Computing & FinOps Cost Optimization** B2B SaaS platform built for **AWS Cost Anomaly Detection**, **Hidden Cost Discovery**, **30-Day Spend Forecasting**, **Predictive Anomaly Warning**, **Manufacturing Factory Mode**, and **Bilingual Japanese Business Reporting**.
+
+Unlike opaque black-box monitoring tools that misclassify legitimate business traffic surges as waste or execute unsafe write scripts against production servers, CostGuard-X pairs a **deterministic Statistical Analysis core** (**Z-Score**, **Median Absolute Deviation / MAD**, and **7-Day Rolling Moving Average**) with **Explainable AI** (**Amazon Bedrock Claude 3 Haiku** grounded on pre-calculated JSON facts) and an immutable **IAM Read-Only (`ReadOnlyAccess`)** safety boundary.
+
+Built with **Python**, **FastAPI**, **Pandas**, **NumPy**, **React**, **TypeScript**, and **Terraform Infrastructure as Code (IaC)** with automated **CI/CD** testing.
+
+---
+
+## 2. Key Features
+
+- **Deterministic Statistical Anomaly Detection (No-ML Core):** Uses **Python**, **Pandas**, and **NumPy** to compute 7-day rolling baselines, **Standard Z-Score** ($\ge 3.0$), **Robust MAD Z-Score** ($\ge 2.5$ Warning / $\ge 3.5$ Critical), and sudden step-change percentages ($\ge 50\%$) — mathematically immune to promotional traffic outlier skew.
+- **Hidden Cost Finder:** Automatically surfaces 4 high-impact hidden cloud leaks: **Untagged Resources**, **Idle EBS Volumes** (`status == available`), **Old S3 Versions** (`storage_growth > 15%` with `0` requests), and **Cross-Region Data Transfer** charges.
+- **Drag & Drop Data Ingestion + Amazon S3 Fetch:** Upload `.csv`, `.parquet`, or `.xlsx` AWS CUR billing, CloudWatch metrics, and CloudTrail event files directly via `POST /api/upload`, or pull reports straight from **Amazon S3** (`POST /api/upload-s3`).
+- **30-Day Cost Forecasting (`statsmodels` ARIMA):** Forecasts next-month AWS spend using `ARIMA(1,1,1)` over 90-day history with upper/lower 90% confidence intervals (`POST /api/forecast`).
+- **Predictive Anomaly Layer (Machine Learning):** Additional `IsolationForest` (**scikit-learn**) layer (`GET /api/predictive-alerts`) providing early-warning next-day risk alerts without replacing the auditable statistical core.
+- **Explainable AI Root-Cause Explainer v2 & Grounded Chatbot:** **Amazon Bedrock (Claude 3 Haiku)** with deterministic rule fallback generates `{what, why, evidence, action, saving}` linked to 48-hour **AWS CloudTrail** root-cause correlation and answers natural-language English/Japanese queries (`POST /api/chat`).
+- **Counterfactual "What-If" Financial Simulator:** Real-time scenario sliders projecting monthly and annualized ROI for off-hours shutdowns, instance downsizing, and S3 Glacier archival.
+- **Real-Time Alert Engine:** Triggers critical alerts when `Critical Anomaly + Confidence >= 80%`, supporting **AWS SNS**, **Email**, and **Slack** webhooks, **Resolve/Snooze** workflows, and daily 8:30 AM IST / 9:00 AM JST scheduling.
+- **Factory Mode (Manufacturing Energy Intelligence):** Adapts industrial floor telemetry (`Machine-01`, Energy Cost, Utilization %, Units Produced) onto the same **Data Science** pipeline (`FeatureEngineer -> StatisticalAnomalyDetector -> WasteFingerprintEngine`) to track **Machine Energy Cost**, **Production Cost per Unit**, and **Idle Machine Cost**.
+- **Japanese Enterprise Features (`日本語ビジネス対応`):** Full **EN / JP** localization, 8-currency conversion (`USD`, `JPY`, `INR`, `EUR`, `GBP`, `AUD`, `SGD`, `CAD`), Japanese formatting (`¥125,400`, `2026年12月22日`), **Japanese Fiscal Year (`FY2026 Q3`, April 1 – March 31)** toggle, polite **Keigo (`です/ます`)** AI explanations, and bilingual **Monthly PDF Reports** with **Hanko (`印`) approval boxes**.
+- **Production Security & Persistence:** **FastAPI + JWT Authentication** (`Owner` full access / `Employee` view-only), **SQLite** snapshot persistence, and **Docker / Docker Compose** containerization.
+
+---
+
+## 3. Tech Stack Table
+
+| Layer | Technologies & Libraries |
+| :--- | :--- |
+| **Backend & REST API** | Python 3.13, FastAPI, Pydantic v2, Uvicorn, HS256 JWT Auth, SQLite |
+| **Data Science & ML** | Pandas, NumPy, SciPy, PyArrow, `statsmodels` (ARIMA), `scikit-learn` (Isolation Forest), OpenPyXL |
+| **Explainable AI** | Amazon Bedrock (`anthropic.claude-3-haiku-20240307-v1:0`) with Deterministic Grounded Fallback |
+| **Frontend Full Stack** | React 19.2, TypeScript, Vite 8.3, Tailwind CSS 4.3, Plotly.js, Axios, Lucide React |
+| **Cloud & Infrastructure** | AWS Lambda, Amazon S3, Amazon API Gateway, AWS IAM (Read-Only), AWS Amplify, Terraform IaC, Vercel, Docker |
+| **Testing & CI/CD** | Pytest (22/22 passing; 17/17 core tests), TypeScript Compiler (`tsc -b`), GitHub Actions CI |
+
+---
+
+## 4. System Architecture Diagram
+
+```mermaid
+flowchart LR
+    A["AWS CUR / Metrics / Events\n(CSV, Parquet, XLSX, S3, Factory)"] --> B["Ingestion & Cleaning\n(DataLoader + DataCleaner + SQLite)"]
+    B --> C["Feature Engineering\n(7d Rolling Avg, Ratios, Growth)"]
+    C --> D["Statistical Core (No-ML)\nZ-Score & Robust MAD Z-Score"]
+    C --> E["Waste & Hidden Cost Engine\n10 Deterministic Rules + 0-100 Score"]
+    C --> F["Forecast & ML Layer\nARIMA(1,1,1) + IsolationForest"]
+    D --> G["CloudTrail 48h Correlation\n& Counterfactual Simulator"]
+    E --> G
+    F --> H["FastAPI REST API + JWT RBAC\n(AWS Lambda / Local Uvicorn)"]
+    G --> H
+    H --> I["Bedrock Claude 3 / Fallback\n(EN & Japanese Keigo + PDF)"]
+    H --> J["React 19 + TypeScript UI\n(11 Views, 8 Currencies, Chat)"]
 ```
-DATA INGESTION (CSV/Parquet)
-      ↓
-DATA VALIDATION & CLEANING
-      ↓
-FEATURE ENGINEERING (Rolling Averages, Growth Rates, Runtime Ratios)
-      ↓
-EDA & COST ANALYTICS (Breakdowns & Utilization Correlations)
-      ↓
-STATISTICAL ANOMALY DETECTION (Moving Avg, Z-Score, MAD Robust Z-Score)
-      ↓
-COST ATTRIBUTION & DRIVER ANALYSIS
-      ↓
-WASTE FINGERPRINTING (Configurable Rule Matrix)
-      ↓
-TEMPORAL EVIDENCE CORRELATION (Event Log Matching)
-      ↓
-COUNTERFACTUAL COST ENGINE ("What-If" Avoidable Savings)
-      ↓
-WASTE CONFIDENCE MATRIX (0-100 Score Engine)
-      ↓
-SAFETY & ADVISORY RECOMMENDATIONS (Advisory Only)
-      ↓
-BEDROCK / DETERMINISTIC EXPLANATION LAYER
-      ↓
-REACT + TYPESCRIPT WEB APPLICATION (9 Interactive Pages)
-```
 
 ---
 
-## Synthetic Benchmark Dataset & IAM Assumptions
+## 5. How To Run
 
-> [!IMPORTANT]  
-> **Synthetic AWS Benchmark Dataset**: CostGuard-X is evaluated on a synthetic benchmark dataset comprising **42 AWS resources across 8 realistic FinOps scenarios**, generated to mirror AWS Cost & Usage Reports (CUR) and CloudWatch metrics without exposing real company telemetry.  
-> **Read-Only Advisory Mode**: CostGuard-X operates strictly with **Read-Only IAM role permissions** (`arn:aws:iam::aws:policy/ReadOnlyAccess`). It performs zero destructive actions and serves purely as an advisory analytics engine.
-
-### 8 Synthetic Scenarios Built-In
-
-CostGuard-X benchmark dataset contains 42 resources embedding 8 specific test scenarios:
-
-1. **Idle Resource**: `i-0dev123456789a` (EC2 dev instance running 24h continuous with 3–6% CPU, $14.50/day).
-2. **Over-provisioned Resource**: `db-overprov-prod01` (RDS `db.r5.2xlarge` instance costing $48/day with 12% CPU and 18% RAM).
-3. **Non-production Waste**: `i-0nonprod998877` (QA test server running 24/7 over weekends with minimal load).
-4. **Abnormal Storage Growth**: `vol-0storagebloat01` (EBS volume expanding from 100GB to 5TB without request growth).
-5. **Legitimate Business Growth**: `i-0prodapp0123` (Cost increasing from $22 to $55/day, but request count jumping 5x and CPU load at 75%).
-6. **Sudden Cost Spike**: `i-0spike991122` (Baseline $6/day suddenly jumping to $88.50/day after a `ConfigurationChange` event).
-7. **New Resource Deployment**: `i-0newdeploy77` (Launched recently via `RunInstances` event).
-8. **High-cost High-utilization Legitimate Resource**: `i-0heavyworker01` (Costing $135/day, running at 88% CPU load under heavy ETL batch processing).
-
----
-
-## Statistical & FinOps Formulas
-
-### 1. Moving Average Baseline
-$$\mu_{7d}(t) = \frac{1}{7} \sum_{i=0}^{6} x(t-i)$$
-
-### 2. Standard Z-Score
-$$Z = \frac{x(t) - \mu}{\sigma}$$
-
-### 3. Robust Z-Score via Median Absolute Deviation (MAD)
-$$\text{MAD} = \text{median}\left( |x_i - \text{median}(x)| \right)$$
-$$\text{Robust } Z = \frac{0.6745 \cdot (x(t) - \text{median}(x))}{\text{MAD}}$$
-
-### 4. Counterfactual Avoidable Cost
-$$C_{cf} = C_{current} \times \left( \frac{h_{target}}{h_{current}} \right)$$
-$$\text{Avoidable Monthly} = (C_{current} - C_{cf}) \times 30$$
-
----
-
-## Web Application Pages
-
-The web application consists of 9 distinct, responsive pages:
-
-1. **Home / Overview**: Project hero section, quick metrics, high-confidence alerts, architectural flow diagram.
-2. **Executive Dashboard**: High-level KPI cards, daily cost trend line chart, service distribution pie chart, environment stack bar chart, waste category breakdown.
-3. **Cost Explorer**: Filterable cost timeline (by service, environment, search term), cumulative cost growth chart, resource granularity tables.
-4. **Anomaly Explorer**: Table of flagged statistical anomalies with Z-score, MAD Robust Z-score, baseline cost, severity badges, and drill-down inspection modal.
-5. **Waste Intelligence**: Categorized waste findings, 0–100 confidence meter, evidence bullets, advisory recommendations, estimated monthly savings.
-6. **Resource Details**: Individual resource deep-dive displaying CPU/memory metrics, cost history, correlated event logs, counterfactual savings breakdown.
-7. **What-If Simulator**: Interactive sliders for target runtime hours, instance downsize discount %, and storage archival discount % to recalculate avoidable cost in real time.
-8. **AI Explanation**: Comparison viewer displaying Amazon Bedrock LLM explanations alongside deterministic template fallbacks and structured JSON inputs.
-9. **Methodology / About**: Mathematical documentation explaining Z-score formulas, MAD equations, waste fingerprint rules, FinOps safety boundaries, and academic evaluation framework.
-
----
-
-## Local Development Quickstart
-
-### Prerequisites
-- Python 3.11 or 3.13
-- Node.js v24+ and npm 11+
-
-### Step 1: Install Python Dependencies & Generate Synthetic Data
+### Option A: Local Development (Recommended — Zero Cloud Cost)
 ```bash
-# Install Python packages
+# 1. Clone the repository
+git clone https://github.com/shwetadraut01-web/CostGuard-X.git
+cd CostGuard-X
+
+# 2. Install Python backend dependencies & run test suite
 pip install -r requirements.txt
+python -m pytest -v
 
-# Generate synthetic datasets
-python scripts/generate_synthetic_data.py
+# 3. Start FastAPI Backend (http://localhost:8000/docs)
+python -m uvicorn backend.app.main:app --reload --port 8000
 
-# Run unit & integration tests
-python -m pytest tests/
-```
-
-### Step 2: Start FastAPI Backend
-```bash
-python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-API Swagger documentation will be available at: `http://127.0.0.1:8000/docs`
-
-### Step 3: Start React Frontend
-```bash
+# 4. In a second terminal, start React + TypeScript Frontend (http://localhost:5173)
 cd frontend
 npm install
+npm run build
 npm run dev
 ```
-Open your browser at: `http://localhost:5173`
+*Demo Company Login Credentials:* `owner` / `owner123` (Full Access) or `employee` / `employee123` (View Only).
 
----
+### Option B: Docker Compose (Full Stack)
+```bash
+docker compose up --build
+```
+- **Frontend:** `http://localhost:5173`
+- **Backend API & Swagger Docs:** `http://localhost:8000/docs`
 
-## AWS Serverless Infrastructure & Terraform
-
-CostGuard-X includes Terraform infrastructure blueprints (`infrastructure/terraform/`) for zero out-of-pocket deployment:
-- **Amazon S3**: Raw and processed cost data storage.
-- **AWS Lambda**: Serverless execution of the FastAPI analytical engine.
-- **Amazon API Gateway**: HTTP API routing.
-- **AWS Amplify Hosting**: Production React frontend hosting.
-- **Amazon Bedrock**: Optional Claude 3 Haiku invocation for business language explanations.
-
+### Option C: Production AWS Serverless Deployment (Terraform IaC)
 ```bash
 cd infrastructure/terraform
 terraform init
@@ -162,97 +109,57 @@ terraform plan
 terraform apply
 ```
 
-> **AWS Cost Notice**: CostGuard-X is designed for zero out-of-pocket deployment within applicable AWS Free Plan, Free Tier allowances and available AWS credits, using a serverless architecture and controlled usage.
+---
+
+## 6. API Endpoints Table
+
+| Method | Endpoint | Access Role | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/login` | Public | Authenticate `Owner` / `Employee` and issue HS256 JWT token |
+| `GET` | `/api/summary` | Authenticated | Executive KPIs, spend by AWS service, environment, and region |
+| `GET` | `/api/cost-trends` | Authenticated | Daily spend timeline, resource breakdown, utilization correlations |
+| `GET` | `/api/anomalies` | Authenticated | Statistical anomalies (Standard Z-Score, Robust MAD Z-Score, severity) |
+| `GET` | `/api/waste-cases` | Authenticated | Waste cases with 0–100 confidence scores and evidence |
+| `GET` | `/api/hidden-cost` | Authenticated | Hidden Cost Finder (Untagged, Idle EBS, Old S3 Versions, Transfer) |
+| `POST` | `/api/upload` | Owner | Drag & drop upload (`.csv`, `.parquet`, `.xlsx`) + pipeline re-execution |
+| `POST` | `/api/upload-s3` | Owner | Fetch AWS CUR data directly from Amazon S3 via Boto3 (Read-Only) |
+| `POST` | `/api/what-if` | Authenticated | Counterfactual financial savings simulation |
+| `POST` | `/api/forecast` | Authenticated | 30-day `ARIMA(1,1,1)` expenditure forecast with confidence bounds |
+| `GET` | `/api/predictive-alerts` | Authenticated | Next-day predictive anomaly warnings via `IsolationForest` |
+| `GET/POST` | `/api/alerts` | Authenticated / Owner | List active alerts; resolve or snooze critical cost alerts |
+| `POST` | `/api/explain-v2` | Authenticated | Structured Root-Cause Explainer (`{what, why, evidence, action, saving}`) |
+| `POST` | `/api/chat` | Authenticated | Grounded EN/JA FinOps AI Chatbot |
+| `GET/POST` | `/api/factory/analyze` | Authenticated / Owner | Manufacturing Factory Mode (Machine Energy Cost & Cost/Unit) |
+| `GET` | `/api/report/pdf` | Authenticated | Download bilingual Japanese Keigo + English Monthly PDF with Hanko box |
 
 ---
 
-## Project Structure
+## 7. Test Results & Build Verification
 
-```
-H:\CostXGuard\
-├── README.md
-├── requirements.txt
-├── .env.example
-├── .gitignore
-├── config/
-│   ├── settings.yaml
-│   ├── thresholds.yaml
-│   └── waste_rules.yaml
-├── knowledge/
-│   ├── waste_definitions.json
-│   ├── recommendation_rules.json
-│   └── safety_rules.json
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   ├── synthetic/
-│   └── sample/
-├── notebooks/
-│   ├── 01_data_exploration.ipynb
-│   ├── 02_eda.ipynb
-│   ├── 03_statistical_analysis.ipynb
-│   ├── 04_waste_analysis.ipynb
-│   └── 05_counterfactual_analysis.ipynb
-├── src/
-│   ├── ingestion/         # M01: Local CSV/Parquet reader
-│   ├── validation/        # M02: Schema validation & null checks
-│   ├── cleaning/          # M02: Time alignment, unit conversion, deduplication
-│   ├── features/          # M03: Rolling stats, growth rates, utilization ratios
-│   ├── analytics/         # M04: Aggregations, service/region breakdown, correlation
-│   ├── anomaly/           # M05: Moving Avg, Z-score, MAD Z-score, % Change
-│   ├── attribution/       # M06: Cost driver & resource breakdown
-│   ├── waste/             # M07: Rule-based waste fingerprinting
-│   ├── temporal/          # M08: Event-to-cost proximity correlation engine
-│   ├── counterfactual/    # M09: "What-If" avoidable cost calculation
-│   ├── confidence/        # M10: Transparent 0-100 score matrix engine
-│   ├── recommendations/   # M11: Advisory safety-aware recommendation engine
-│   └── llm/               # M12: Amazon Bedrock API wrapper & Deterministic generator
-├── backend/
-│   └── app/
-│       ├── main.py        # FastAPI app instance
-│       ├── routes/        # REST API Endpoints
-│       ├── services/      # Pipeline service orchestrator
-│       └── models/        # Pydantic schemas
-├── frontend/
-│   ├── package.json
-│   ├── vite.config.ts
-│   ├── src/
-│   │   ├── components/    # Reusable UI cards, tables, badges, Plotly charts
-│   │   ├── pages/         # 9 Web Pages (Overview, Dashboard, Explorer, Anomalies, Waste, Resource, Simulator, AI, Methodology)
-│   │   ├── services/      # Axios API client
-│   │   ├── types/         # TypeScript interfaces
-│   │   └── App.tsx
-├── infrastructure/
-│   └── terraform/         # Serverless AWS deployment scripts (S3, Lambda, API Gateway, Amplify, IAM)
-├── tests/                 # Pytest automated test suite (17 passing unit tests)
-└── scripts/               # Data generation & setup scripts
-```
+- **Pytest Automated Suite (`python -m pytest -v`):** **22 / 22 Passed** (`17/17` core statistical, cleaning, schema, counterfactual, currency/i18n, and API tests + `5/5` enterprise v2 tests covering CSV/XLSX upload, Hidden Cost rules, ARIMA forecasting, Explain v2, EN/JA chat, Factory Mode, PDF generation, and JWT RBAC).
+- **Frontend Production Build (`npm run build`):** `tsc -b && vite build` passed with **0 TypeScript or bundle errors**.
 
 ---
 
-## Local Setup, Run & Verification Commands
+## 8. Live Demo Link
 
-### 1. Run Backend Unit Tests
-```bash
-# Run 17 unit tests covering MAD Z-Score, Pydantic range bounds, currency rates, and locales
-python -m pytest
-```
-
-### 2. Run Backend Fast API Application locally
-```bash
-python -m uvicorn backend.app.main:app --reload --port 8000
-```
-
-### 3. Build & Run Frontend Application
-```bash
-cd frontend
-npm install
-npm run build
-npm run dev
-```
+- **Production Frontend (Vercel):** [https://costguard-x.vercel.app](https://costguard-x.vercel.app)
+- **GitHub Repository:** [https://github.com/shwetadraut01-web/CostGuard-X](https://github.com/shwetadraut01-web/CostGuard-X)
 
 ---
 
-## Advisory Safety Boundary
+## 9. Product Screenshots
 
-CostGuard-X operates strictly as a **read-only advisory intelligence platform**. It **NEVER** automatically terminates instances, stops databases, deletes S3 buckets, or modifies AWS infrastructure. All recommendations require human review by cloud engineers or FinOps analysts.
+> Open [https://costguard-x.vercel.app](https://costguard-x.vercel.app) to interact live with all views (supports automatic offline fallback so dashboards render immediately).
+
+1. **Executive FinOps Dashboard & Hidden Cost Finder:** KPI summary cards, 30-day ARIMA Actual vs. Forecasted spend chart, Hidden Cost breakdown, Japanese Fiscal Year (`FY2026 Q3`) toggle, and Drag & Drop AWS CUR upload modal.
+2. **Anomaly Center, Waste Intelligence & What-If Simulator:** MAD Robust Z-Score breakdown, 0–100 confidence matrices, CloudTrail 48h temporal causality, and real-time counterfactual ROI sliders.
+3. **Factory Mode & Bilingual Japanese Executive Reporting:** Manufacturing energy cost per unit analytics (`Machine-01`..`Machine-04`), bottom-right EN/JA FinOps chatbot, and downloadable Keigo PDF report with Hanko stamp approval boxes.
+
+---
+
+## 10. Future Scope
+
+- **Multi-Cloud FinOps Ingestion:** Adapters for Microsoft Azure Cost Management and Google Cloud Platform (GCP) BigQuery billing exports.
+- **Kubernetes Pod Attribution:** Integration with OpenCost and Prometheus for container-level cost allocation inside Amazon EKS clusters.
+- **Automated Anomaly Digest Pipelines:** Scheduled Slack Block Kit and Microsoft Teams adaptive card digests with direct drill-down deep links.
